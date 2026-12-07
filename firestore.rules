@@ -1,0 +1,46 @@
+// SpeakUp English - Firestore security rules (saved copy for the repository).
+// This file is NOT published automatically. Publishing rules is done only in the Firebase Console.
+// CONFIRM IN CONSOLE: the paymentInfo block exists, and the owner email in isAdmin() is correct.
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'shooaib.47@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function hasAccess() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/entitlements/$(request.auth.uid))
+        && get(/databases/$(database)/documents/entitlements/$(request.auth.uid)).data.until > request.time;
+    }
+
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /accessRequests/{uid} {
+      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    match /entitlements/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    match /premiumLessons/{id} {
+      allow read: if isAdmin() || hasAccess();
+      allow write: if isAdmin();
+    }
+
+    match /paymentInfo/{id} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+  }
+}
